@@ -59,9 +59,12 @@ static restituirVeicolo(id: number): void {
     if (!restituisciVeicolo) {
         throw new Error (`Questo Id non corrisponde a nessun veicolo ${id}`);
     }
-    else {
+    else if (restituisciVeicolo.copieNoleggiate >0) {
         restituisciVeicolo.restituisciCopia()
         console.log("Hai restituito il veicolo");
+    }
+    else{
+        console.log("Non hai noleggiato questo veicolo")
     }
 }
 

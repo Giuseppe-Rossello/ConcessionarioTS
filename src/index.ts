@@ -86,7 +86,8 @@ switch (scelta) {
     }break;
 
     case "4":{
-        console.log("Ecco la lista di Veicoli che hai noleggiato: "+ ListaNoleggi.mostraNoleggi())
+        console.log("Ecco la lista di Veicoli che hai noleggiato: ")
+        ListaNoleggi.mostraNoleggi()
 
         let scelta = readlineSync.question("Inserisci l'identificativo del prodotto da restituire: ")
 
