@@ -1,40 +1,21 @@
+import mongoose, { Schema, Document } from "mongoose";
 
-import {Marca} from "./enums/veicoloM";
-import {TipoVeicolo} from "./enums/veicoloT"
-
-
-export class Veicolo {
-
-    public copieAcquistate: number = 0
-    public copieNoleggiate: number = 0
-
-    constructor(
-        public nome: string,
-        public marca: Marca,
-        public tipo: TipoVeicolo,
-        public copieDisponibili: number
-    ) {}
-
-    rimuoviCopia(): void {
-        if (this.copieDisponibili > 0) {
-            this.copieDisponibili--;
-            this.copieAcquistate++
-        } else {
-            console.log(`Nessuna copia disponibile per ${this.nome}`);
-        }
-    }
-
-    noleggiaCopia(): void {
-        if (this.copieDisponibili > 0) {
-            this.copieDisponibili--;
-            this.copieNoleggiate++;
-        }
-    }
-
-    restituisciCopia(): void {
-        if (this.copieNoleggiate > 0) {
-            this.copieNoleggiate--;
-            this.copieDisponibili++;
-        }
-    }
+export interface VeicoloDoc extends Document {
+    nome: string;
+    marca: string;
+    tipo: string;
+    copieDisponibili: number;
+    copieAcquistate: number;
+    copieNoleggiate: number;
 }
+
+const VeicoloSchema: Schema = new Schema({
+    nome: { type: String, required: true },
+    marca: { type: String, required: true },
+    tipo: { type: String, required: true },
+    copieDisponibili: { type: Number, required: true },
+    copieAcquistate: { type: Number, default: 0 },
+    copieNoleggiate: { type: Number, default: 0 },
+});
+
+export const VeicoloModel = mongoose.model<VeicoloDoc>("Veicolo", VeicoloSchema);

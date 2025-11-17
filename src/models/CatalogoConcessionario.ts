@@ -1,71 +1,88 @@
-import {Veicolo} from "./Veicolo";
-import {Marca} from "./enums/veicoloM";
-import {TipoVeicolo} from "./enums/veicoloT";
-import {ListaVendite} from "./libroMastro/ListaVendite";
-import {ListaNoleggi} from "./libroMastro/ListaNoleggi";
+import { VeicoloModel } from "./Veicolo";
+import { VenditaModel } from "./libroMastro/Vendita";
+import { NoleggioModel } from "./libroMastro/Noleggio";
 
 export class CatalogoConcessionario {
 
-    static catalogo: Map<number, Veicolo> = new Map<number, Veicolo>([
-        [201, new Veicolo("500 Abarth", Marca.Fiat, TipoVeicolo.Auto, 10)],
-        [345, new Veicolo("Model 3", Marca.Tesla, TipoVeicolo.Auto, 10)],
-        [400, new Veicolo("Civic Type R", Marca.Honda, TipoVeicolo.Auto, 10)],
-        [413, new Veicolo("Focus ST", Marca.Ford, TipoVeicolo.Auto, 10)],
-        [197, new Veicolo("A3 Sportback", Marca.Audi, TipoVeicolo.Auto, 10)],
-        [2320, new Veicolo("Monster 937", Marca.Ducati, TipoVeicolo.Moto, 5)],
-        [350, new Veicolo("MT-07", Marca.Yamaha, TipoVeicolo.Moto, 5)],
-        [206, new Veicolo("CB650R", Marca.Honda, TipoVeicolo.Moto, 5)],
-        [180, new Veicolo("GSX-S750", Marca.Suzuki, TipoVeicolo.Moto, 5)],
-        [107, new Veicolo("Panigale V4", Marca.Ducati, TipoVeicolo.Moto, 5)],
-        [311, new Veicolo("R 1250 GS", Marca.Bmw, TipoVeicolo.Moto, 5)],
-        [210, new Veicolo("Scrambler Icon", Marca.Ducati, TipoVeicolo.Moto, 5)],
-    ]);
+    static async getAllVeicoli() {
+        return await VeicoloModel.find();
+    }
 
-
-    static getVeicoloById(id: number): Veicolo {
-        const veicolo = CatalogoConcessionario.catalogo.get(id);
-
-        if (!veicolo) {
-            throw new Error(`Questo ID non corrisponde a nessun veicolo ${id}`);
-        }
-
+    static async getVeicoloById(id: string) {
+        const veicolo = await VeicoloModel.findById(id);
+        if (!veicolo) throw new Error(`Nessun veicolo trovato con ID: ${id}`);
         return veicolo;
     }
 
+    static async acquistaVeicolo(id: string, buyerName?: string) {
+        const veicolo = await this.getVeicoloById(id);
 
-
-
-    static acqustaVeicolo(id: number): void {
-        let veicoloAcquistato = this.getVeicoloById(id)
-        if (veicoloAcquistato.copieDisponibili > 0) {
-            veicoloAcquistato.rimuoviCopia()
-            ListaVendite.adda(veicoloAcquistato)
-
-            console.log("Congratulazioni hai acquistato una "+ veicoloAcquistato.nome)
+        if (veicolo.copieDisponibili <= 0) {
+            throw new Error(`Nessuna copia disponibile per ${veicolo.nome}`);
         }
+
+        veicolo.copieDisponibili -= 1;
+        veicolo.copieAcquistate += 1;
+        await veicolo.save();
+
+        const vendita = new VenditaModel({
+            veicolo: veicolo._id,
+            buyerName,
+        });
+        await vendita.save();
+
+        return {
+            messaggio: `Hai acquistato ${veicolo.nome}`,
+            veicolo,
+            vendita,
+        };
     }
 
-   static noleggiaVeicolo(id: number): void {
-      let veicoloNoleggiato = this.getVeicoloById(id)
-       if (veicoloNoleggiato.copieDisponibili > 0) {
-           veicoloNoleggiato.noleggiaCopia()
-           ListaNoleggi.aggiungiNoleggio(veicoloNoleggiato)
-           console.log("Hai noleggiato una" + veicoloNoleggiato.nome)
-       }
-   }
+    static async noleggiaVeicolo(id: string, cf: string, nome?: string) {
+        const veicolo = await this.getVeicoloById(id);
 
-static restituirVeicolo(id: number): void {
-      let restituisciVeicolo = this.getVeicoloById(id)
-    if (!restituisciVeicolo) {
-        throw new Error (`Questo Id non corrisponde a nessun veicolo ${id}`);
-    }
-    else if (restituisciVeicolo.copieNoleggiate >0) {
-        restituisciVeicolo.restituisciCopia()
-        console.log("Hai restituito il veicolo");
-    }
-    else{
-        console.log("Non hai noleggiato questo veicolo")
-    }
-}
+        if (veicolo.copieDisponibili <= 0) {
+            throw new Error(`Nessuna copia disponibile per ${veicolo.nome}`);
+        }
 
+        veicolo.copieDisponibili -= 1;
+        veicolo.copieNoleggiate += 1;
+        await veicolo.save();
+
+        const noleggio = new NoleggioModel({
+            veicolo: veicolo._id,
+            cf,
+            nome,
+        });
+        await noleggio.save();
+
+        return {
+            messaggio: `Hai noleggiato ${veicolo.nome}`,
+            veicolo,
+            noleggio,
+        };
+    }
+
+    static async restituisciVeicolo(id: string, cf: string) {
+        const veicolo = await this.getVeicoloById(id);
+
+        const noleggio = await NoleggioModel.findOne({ veicolo: veicolo._id, cf, attivo: true });
+        if (!noleggio) {
+            throw new Error(`Nessun noleggio attivo trovato per ${veicolo.nome} con CF ${cf}`);
+        }
+
+        veicolo.copieNoleggiate -= 1;
+        veicolo.copieDisponibili += 1;
+        await veicolo.save();
+
+        noleggio.attivo = false;
+        noleggio.dataFine = new Date();
+        await noleggio.save();
+
+        return {
+            messaggio: `Hai restituito ${veicolo.nome}`,
+            veicolo,
+            noleggio,
+        };
+    }
 }
